@@ -283,6 +283,28 @@ describe("scanProject", () => {
     assert.equal(result.passed, true);
   });
 
+  for (const ext of ["ts", "tsx", "js", "jsx", "mts", "mjs", "cts", "cjs"]) {
+    it(`detects wildcard barrel files in .${ext} at the threshold without false positives`, () => {
+      const threeWildcards = "export * from './a';\nexport * from './b';\nexport * from './c';";
+      const barrel = `lib/index.${ext}`;
+      const rootDir = createFixture({
+        [barrel]: threeWildcards,
+        [`lib/small/index.${ext}`]: "export * from './a';\nexport * from './b';",
+        [`lib/not-index.${ext}`]: threeWildcards,
+        [`lib/index.test.${ext}`]: threeWildcards,
+      });
+
+      const result = scanProject({ rootDir, onlyRules: ["barrel-wildcard-reexport"] });
+      assert.equal(result.findings.length, 1);
+      const finding = result.findings[0]!;
+      assert.equal(finding.file, barrel);
+      assert.equal(finding.severity, "info");
+      assert.equal(finding.category, "performance");
+      assert.equal(finding.line, 1);
+      assert.match(finding.message, /3 wildcard re-exports/);
+    });
+  }
+
   it("flags a conflicting parameter once even when several pages use it", () => {
     const rootDir = createFixture({
       "app/users/[id]/page.tsx": "",
